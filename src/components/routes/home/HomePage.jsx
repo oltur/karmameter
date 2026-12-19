@@ -94,6 +94,11 @@ const POSITION_STORAGE_KEY = 'lastPosition';
 // entry. Position stays separate because it changes constantly (every pan
 // and address lookup) while these change rarely.
 const PREFS_STORAGE_KEY = 'prefs';
+// The signed-in session. Google access tokens are short-lived (about an
+// hour), and the token is re-validated against /me on every load, so a stale
+// or revoked one simply returns the welcome screen rather than a broken app.
+const AUTH_STORAGE_PREFIX = 'auth';
+const AUTH_STORAGE_KEY = 'session';
 
 const MIN_DISTANCE = 100;
 const MAX_DISTANCE = 50000;
@@ -133,6 +138,21 @@ function readStoredPrefs(storageService) {
   }
 }
 
+// Returns { token, profile } or null. Shape-checked rather than trusted: the
+// entry is user-editable, and a malformed one must mean "signed out", not a
+// crash on first render.
+function readStoredSession(storageService) {
+  try {
+    const saved = storageService.getData(AUTH_STORAGE_PREFIX, AUTH_STORAGE_KEY);
+    if (!saved || typeof saved.token !== 'string' || !saved.token) {
+      return null;
+    }
+    return { token: saved.token, profile: saved.profile || {} };
+  } catch (e) {
+    return null;
+  }
+}
+
 export default class HomePage extends React.Component {
   constructor() {
     super();
@@ -147,6 +167,13 @@ export default class HomePage extends React.Component {
     // render and the first retrievePlaces() already use them - otherwise
     // changing the map language (which reloads the page) would visibly
     // reset the category and radius on every switch.
+    const storedSession = readStoredSession(this.storageService);
+    if (storedSession) {
+      // Set it before anything can issue a request; componentDidMount
+      // confirms it against /me.
+      ApiService.setAuthToken(storedSession.token);
+    }
+
     const prefs = readStoredPrefs(this.storageService);
     // Authoritative copy, read before the Maps script URL is built in
     // componentDidMount - the state field below only exists to bind the UI.
@@ -174,6 +201,9 @@ export default class HomePage extends React.Component {
       // currentUser is set, which only happens after the API's /me
       // confirms the account is on the allow-list.
       adminVisible: false,
+      // True while a stored session is being re-validated. Render waits on
+      // this rather than flashing the welcome screen and then replacing it.
+      authChecking: !!storedSession,
       authChecked: false,
       authError: null,
       adminUsers: [],
@@ -248,6 +278,11 @@ export default class HomePage extends React.Component {
     // Only Google Identity loads up front - Maps waits until someone has
     // actually signed in, see loadGoogleMaps().
     this.loadGoogleIdentityServices();
+
+    const session = readStoredSession(this.storageService);
+    if (session) {
+      this.resumeStoredSession(session);
+    }
   }
 
   // Deliberately NOT called from componentDidMount: a visitor who isn't on
@@ -389,6 +424,15 @@ export default class HomePage extends React.Component {
             },
           },
         }), () => {
+          // Survive a reload - re-validated against /me on the next load.
+          this.saveSession(token, {
+            googleId: profile.sub,
+            imageUrl: profile.picture,
+            email: me.email || profile.email,
+            name: profile.name,
+            givenName: profile.given_name,
+            familyName: profile.family_name,
+          });
           // Render has now put the map element on the page, so the Maps
           // library can load and initialise against it. initMap() then does
           // the position lookup, which triggers the first places fetch.
@@ -415,6 +459,7 @@ export default class HomePage extends React.Component {
   // expired token looks exactly like a revoked one from here.
   handleAuthFailure(err) {
     ApiService.setAuthToken(null);
+    this.clearSession();
     this.setState((prevState) => ({
       ...prevState,
       currentUser: null,
@@ -456,6 +501,7 @@ export default class HomePage extends React.Component {
 
   logoutGoogle() {
     ApiService.setAuthToken(null);
+    this.clearSession();
     this.setState((prevState) => ({
       ...prevState,
       currentUser: null,
@@ -607,6 +653,49 @@ export default class HomePage extends React.Component {
       // - fall through to geolocation as if there were nothing saved.
       return false;
     }
+  }
+
+  saveSession(token, profile) {
+    try {
+      this.storageService.setData(AUTH_STORAGE_PREFIX, AUTH_STORAGE_KEY, { token, profile });
+    } catch (e) {
+      // Private mode or quota - the session simply won't survive a reload.
+    }
+  }
+
+  clearSession() {
+    try {
+      this.storageService.deleteData(AUTH_STORAGE_PREFIX, AUTH_STORAGE_KEY);
+    } catch (e) {
+      // see saveSession
+    }
+  }
+
+  // Re-checks a restored token against /me. The server is the only authority
+  // on whether it is still valid and still on the allow-list, so a revoked
+  // account or an expired token lands back on the welcome screen.
+  resumeStoredSession(session) {
+    this.apiService.getMe()
+      .then((me) => {
+        this.setState((prevState) => ({
+          ...prevState,
+          authChecking: false,
+          authChecked: true,
+          currentUser: {
+            isAdmin: !!me.isAdmin,
+            profileObj: { ...session.profile, email: me.email || session.profile.email },
+          },
+        }), () => {
+          this.loadGoogleMaps();
+        });
+      })
+      .catch(() => {
+        ApiService.setAuthToken(null);
+        this.clearSession();
+        this.setState((prevState) => ({
+          ...prevState, authChecking: false, authChecked: true, currentUser: null,
+        }));
+      });
   }
 
   savePrefs(overrides = {}) {
@@ -1320,6 +1409,28 @@ export default class HomePage extends React.Component {
     // Signed out, the map is never rendered at all - so no Maps tiles, no
     // markers and no billable API calls happen for a visitor who isn't on
     // the list. (The API enforces the same thing independently.)
+    // A stored session is still being confirmed against /me. Showing the
+    // welcome screen here would flash "sign in" at someone who already is,
+    // on every single reload.
+    if (this.state.authChecking) {
+      return (
+        <div className="welcome-screen">
+          <div className="welcome-card welcome-restoring">
+            <div
+              className="welcome-logo"
+              dangerouslySetInnerHTML={{
+                __html: '<svg width="72" height="72" viewBox="0 0 40 40">' +
+                  '<circle cx="20" cy="20" r="19" fill="#2a78d6"/>' +
+                  '<text x="20" y="27.5" font-family="Arial,Helvetica,sans-serif" font-weight="900" ' +
+                  'font-size="23" fill="#fff" text-anchor="middle">K</text></svg>',
+              }}
+            />
+            <p className="welcome-lead">Signing you in&hellip;</p>
+          </div>
+        </div>
+      );
+    }
+
     if (!this.state.currentUser) {
       return (
         <div className="welcome-screen">

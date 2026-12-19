@@ -425,3 +425,11 @@
 
   .admin-new-admin { margin-bottom: 12px; }
 }
+
+// Shown only while a stored session is being re-validated against /me.
+.welcome-restoring {
+  .welcome-lead {
+    margin: 14px 0 0;
+    color: #777;
+  }
+}

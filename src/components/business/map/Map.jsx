@@ -577,10 +577,26 @@ export default class Map extends React.Component {
   // so the two previews can't drift apart - the 3D view originally had no
   // hover preview at all, which is the gap this was extracted to close.
   // Also sets place.displayText, which the rest of the app reads.
+  // This markup is injected as raw HTML (InfoWindow.setContent and the 3D
+  // popover's innerHTML), and the values in it are NOT ours: place names come
+  // from Google, and a custom place's name is typed by a user. Escaping only
+  // the apostrophe - as this did - left `<` and `>` intact, so a name could
+  // inject markup into the page. That now matters more than it used to: the
+  // signed-in session token is kept in localStorage, which script injected
+  // here could read.
+  static escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   static buildPlacePreviewHtml(place) {
     const ratingText = place.average_rating === -1 ? 'NA' : `${Math.round(place.average_rating * 10) / 10} / 5`;
-    const typeText = Helpers.decodeGoogleLocationName(place.types[0]);
-    place.displayText = `${place.name.replace(/'/g, '&#39;')}<br/>${ratingText}</br/>(${typeText})`;
+    const typeText = Map.escapeHtml(Helpers.decodeGoogleLocationName(place.types[0]));
+    place.displayText = `${Map.escapeHtml(place.name)}<br/>${ratingText}</br/>(${typeText})`;
 
     const photoUrl = place.photos && place.photos[0] && place.photos[0].photo_reference
       ? Helpers.getPhotoUrl(place.photos[0].photo_reference, 220)
@@ -590,10 +606,10 @@ export default class Map extends React.Component {
     // navigates instead) is clickable to open the up/down-vote flow - a
     // quicker path than requiring the user to click the marker pin itself.
     return '<div style="max-width:220px;cursor:pointer" ' +
-      `onclick="window.HomePage.voteFromMarker('${place.place_id}'); return false;">` +
-      (photoUrl ? `<img src="${photoUrl}" style="width:100%;border-radius:4px;margin-bottom:4px;display:block"/>` : '') +
+      `onclick="window.HomePage.voteFromMarker('${Map.escapeHtml(place.place_id)}'); return false;">` +
+      (photoUrl ? `<img src="${Map.escapeHtml(photoUrl)}" style="width:100%;border-radius:4px;margin-bottom:4px;display:block"/>` : '') +
       `<div>${place.displayText}</div>` +
-      (place.url ? `<a href="${place.url}" target="_blank" rel="noopener" style="font-size:12px" onclick="event.stopPropagation()">View on Google Maps</a>` : '') +
+      (place.url ? `<a href="${Map.escapeHtml(place.url)}" target="_blank" rel="noopener" style="font-size:12px" onclick="event.stopPropagation()">View on Google Maps</a>` : '') +
       '</div>';
   }
 
