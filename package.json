@@ -13,7 +13,8 @@
     "lint": "npm run lint:js && npm run lint:scss",
     "lint:js": "eslint src --ext .js --ext .jsx --cache || true",
     "lint:scss": "stylelint 'src/**/*.scss' --cache --fix || true",
-    "storybook": "start-storybook -p 9001 -c storybook"
+    "storybook": "start-storybook -p 9001 -c storybook",
+    "test:e2e": "cd e2e && npm install --silent --no-audit --no-fund && ./run.sh"
   },
   "repository": {
     "type": "git",

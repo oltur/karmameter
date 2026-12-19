@@ -1,0 +1,13 @@
+{
+  "name": "karmameter-e2e",
+  "private": true,
+  "description": "End-to-end tests. Kept in its own package so Playwright's modern dependency tree never has to resolve against the main project's pinned webpack-3-era one.",
+  "scripts": {
+    "test": "./run.sh",
+    "test:headed": "./run.sh --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

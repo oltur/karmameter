@@ -3,7 +3,11 @@
   var env = require('node-env-file');
 
   // Load any undefined ENV variables form a specified file.
-  env(__dirname + '/.env');
+  // raise:false so a missing .env is not fatal - the real environment alone
+  // is a valid way to configure this (the e2e harness starts the API with
+  // CONNECTION_STRING et al. exported, and no file on disk). Values already
+  // present in the environment still win, as before.
+  env(__dirname + '/.env', { raise: false });
 
 
 /**
