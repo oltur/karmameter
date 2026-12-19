@@ -1,5 +1,10 @@
 # prod-sync-2026-11-12
 
+> **See also `HANDOFF.md`** — a summary of the work done after the deploy
+> pipeline landed (access control, cost caching, the map rewrite, e2e tests),
+> written for a session starting with no context. This file covers the earlier
+> prod-sync work only.
+
 This branch syncs the repo with the state of production (karmameter.net) as of
 2026-11-12. The previous `master` had drifted a long way from what was
 actually deployed - this branch exists to close that gap and make the app
