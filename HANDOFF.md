@@ -239,25 +239,53 @@ tests behind it.
 
 Everything described here is **deployed and verified in production**.
 
-Not done, in rough priority order:
+Resolved in the 2026-12-20 session (through `aab03b2`):
 
-- **`master` is still stale.** The branch has 27 commits that have never been
-  merged. Worth deciding on.
+- **`master` was merged.** It had no unique commits (a clean fast-forward from
+  `prod-sync-2026-11-12`) and is now pushed and in sync with it. Future work
+  should keep doing this after each deploy, or explicitly decide not to.
+- **`DELETE /places/:id` fixed.** It was comparing a string `place_id` against
+  Mongo's `_id` ObjectId and silently deleting nothing; now matches `place_id`,
+  like every other place-identifying route. Covered by a new regression test
+  in `e2e/tests/api-auth.spec.js` ("place deletion").
+- **Photo cache TTL comment corrected, not just re-stamped.** The claim that
+  Google's terms "allow temporary caching... for a limited period" doesn't
+  hold up — Section 5.4 of the current Maps Platform Service Specific Terms
+  only names lat/lng (30-day cache) and place_id (indefinite) for the Places
+  API, and is silent on photos; Google's own Place Photos docs separately say
+  you cannot cache a `photo_reference`, citing that same silent section. The
+  30-day disk cache of downloaded image bytes (never the reference itself) is
+  being kept as an accepted risk for this low-traffic app — re-examine if
+  usage grows or the TTL is ever raised.
+- **`react-hot-loader` and `react-loader-advanced` removed.** Both were long
+  unmaintained. `react-hot-loader` was dev-only and never reached the prod
+  bundle; removed outright. `react-loader-advanced` was the production
+  loading overlay — replaced with `src/components/ui/LoadingOverlay`, a small
+  component using the library's exact default styles (this app only ever
+  shows one loader, so the library's multi-loader stack/priority machinery
+  was dead weight). Verified visually in a browser, not just by a clean build.
+
+Explicitly **not** attempted, and not recommended without a staging
+environment first — see the full discussion this session:
+
+- **`material-ui` 0.x, `react-router` v4, and the webpack 3/babel 6 build
+  pipeline** are untouched. Upgrading them is a full-app rewrite (every
+  Menu/Dialog usage, including the focus/Dialog-mount workarounds in §2,
+  targets 0.x-specific bugs that don't exist in later versions) with real
+  regression risk and — per this session's dependency-deprecation finding —
+  no production benefit, since none of these warnings reach the live bundle.
+  Do this only with a staging environment in place to catch regressions.
+
+Still open:
+
 - **`v=beta` is on production.** Required for the `maps3d` library behind
   Photorealistic 3D. It is Google's beta channel, not `weekly`. Dropping the
-  Photorealistic option would allow reverting to stable.
-- **`DELETE /places/:id` compares a string `place_id` against Mongo's `_id`
-  ObjectId** — never matches, silently returns 204 without deleting. Known,
-  documented in `NOTES.md`, still unfixed.
-- **Photo cache TTL is 30 days.** Chosen because Google's terms permit
-  temporary caching for a limited window, with place IDs as the long-lived
-  exception. Treat that reading as a starting point, not settled.
+  Photorealistic option would allow reverting to stable. Explicitly decided
+  this session to keep Photorealistic 3D and accept the beta-channel
+  dependency.
 - **No staging environment.** Everything is tested locally then deployed
-  straight to production.
-- **Library deprecation warnings** in the dev console come from react-router v4,
-  material-ui 0.x, react-loader-advanced and react-hot-loader. None reach
-  production (verified: zero occurrences in the prod bundle). Silencing them
-  means major dependency upgrades with no production benefit.
+  straight to production. Declined this session; revisit before attempting
+  the dependency upgrades above.
 
 ### External configuration (not in any config file)
 
