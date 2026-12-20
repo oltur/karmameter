@@ -7,7 +7,6 @@ import ReactDOM from 'react-dom';
 import MuiThemeProvider from 'material-ui/styles/MuiThemeProvider';
 import { render } from 'react-dom';
 import { Provider } from 'react-redux';
-import { AppContainer } from 'react-hot-loader';
 
 import configureStore from './store/configureStore';
 import App from './components/App';
@@ -17,27 +16,23 @@ const rootElement = document.getElementById('app');
 
 render(
   <MuiThemeProvider>
-    <AppContainer>
-      <Provider store={store}>
-        <App />
-      </Provider>
-    </AppContainer>
+    <Provider store={store}>
+      <App />
+    </Provider>
   </MuiThemeProvider>,
   rootElement
 );
 
-// Enable hot updates with react-hot-loader@3, this will be cut out in production
+// Dev-only hot reload (webpack's own HMR runtime, no react-hot-loader needed).
 if (module.hot) {
   module.hot.accept('./components/App', () => {
     const NextApp = require('./components/App').default;
 
     render(
       <MuiThemeProvider>
-        <AppContainer>
-          <Provider store={store}>
-            <NextApp />
-          </Provider>
-        </AppContainer>
+        <Provider store={store}>
+          <NextApp />
+        </Provider>
       </MuiThemeProvider>,
       rootElement
     );

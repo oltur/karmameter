@@ -10,7 +10,7 @@ import SelectField from 'material-ui/SelectField';
 import TextField from 'material-ui/TextField';
 import AutoComplete from 'material-ui/AutoComplete';
 import Dialog from 'material-ui/Dialog';
-import Loader from 'react-loader-advanced';
+import Loader from 'components/ui/LoadingOverlay/LoadingOverlay';
 
 import Logout from 'material-ui/svg-icons/action/flight-takeoff';
 import Account from 'material-ui/svg-icons/action/account-box';

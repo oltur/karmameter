@@ -63,10 +63,17 @@ module.exports = function (ctx) {
     // Lives inside the api directory, which deploys only ever scp new files
     // into - so the cache survives deploys and pm2 restarts.
     const PHOTO_CACHE_DIR = path.join(__dirname, '.photo-cache')
-    // 30 days. Google's Maps Platform terms allow temporary caching of
-    // content for a limited period (place IDs being the long-lived
-    // exception); worth re-checking against the current terms if this is
-    // ever raised much higher.
+    // 30 days. Checked against the current Maps Platform terms (2026-12-20):
+    // Section 5.4 of the Service Specific Terms only names lat/lng (30-day
+    // cache) and place_id (indefinite) for the Places API - it says nothing
+    // about photos either way. Google's own Place Photos docs separately say
+    // "you cannot cache a photo_reference" and cite that same Section 5.4,
+    // which doesn't actually mention photos - the guidance is incomplete,
+    // not a clear green light. What's cached here is the downloaded image
+    // bytes under an opaque sha1 key, never the photo_reference string
+    // itself, which is the one thing explicitly barred. Treat 30 days as an
+    // accepted risk for this low-traffic app, not settled law - re-check if
+    // this is ever raised much higher or the app grows past a handful of users.
     const PHOTO_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000
     // Content type is recovered from the file extension, so no sidecar
     // metadata file is needed.
