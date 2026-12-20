@@ -567,7 +567,7 @@ module.exports = function (ctx) {
 
         // remove one document based on passed in id (via route)
         collection.findOneAndDelete({
-                _id: req.params.id
+                place_id: req.params.id
             })
             .then(doc => res.send(204))
             .catch(err => res.send(500, err))

@@ -133,4 +133,29 @@ test.describe('API authorisation', () => {
       expect(res.status()).toBe(404);
     });
   });
+
+  test.describe('place deletion', () => {
+    const place_id = 'e2e-delete-test-place';
+
+    test.afterEach(async ({ request }) => {
+      await request.delete(`/api/places/${place_id}`, asUser(ADMIN_EMAIL));
+    });
+
+    test('an admin can delete a place by its Google place_id', async ({ request }) => {
+      const created = await request.post('/api/places', {
+        ...asUser(ADMIN_EMAIL),
+        data: { place_id },
+      });
+      expect(created.status()).toBe(200);
+
+      // Regression: DELETE used to match _id (the Mongo ObjectId) against
+      // this route param, which is place_id - it always returned 204
+      // without deleting anything.
+      const deleted = await request.delete(`/api/places/${place_id}`, asUser(ADMIN_EMAIL));
+      expect(deleted.status()).toBe(204);
+
+      const remaining = await request.get(`/api/places?place_id=${place_id}`, asUser(ADMIN_EMAIL));
+      expect(await remaining.json()).toEqual([]);
+    });
+  });
 });
